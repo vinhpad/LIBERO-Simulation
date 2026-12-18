@@ -9,7 +9,7 @@ from libero_sim.tasks import load_init_states, max_steps
 def view(task, policy, episodes=1, realtime=True):
     import mujoco.viewer
 
-    env = make_env(task, resolution=128)
+    env = make_env(task, resolution=getattr(policy, "resolution", None) or 128)
     init_states = load_init_states(task)
     dt = 1.0 / env.env.control_freq
     try:
