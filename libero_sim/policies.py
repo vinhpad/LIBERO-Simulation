@@ -45,12 +45,23 @@ class ReplayPolicy(Policy):
 
 BUILTIN = {"zero": ZeroPolicy, "random": RandomPolicy}
 
+MODELS = {
+    "openvla": "libero_sim.models.openvla:OpenVLAPolicy",
+    "pi": "libero_sim.models.pi:PiPolicy",
+    "groot": "libero_sim.models.groot:Gr00tPolicy",
+}
+
+
+def parse_policy_args(items):
+    return dict(item.split("=", 1) for item in items or [])
+
 
 def load_policy(spec, **kwargs):
     if spec in BUILTIN:
         return BUILTIN[spec](**kwargs)
+    spec = MODELS.get(spec, spec)
     module_name, _, attr = spec.partition(":")
     if not attr:
-        raise ValueError("Policy phải là 'zero', 'random' hoặc 'module.path:ClassName'")
+        raise ValueError("Policy phải là zero, random, openvla, pi, groot hoặc 'module.path:ClassName'")
     cls = getattr(importlib.import_module(module_name), attr)
     return cls(**kwargs)

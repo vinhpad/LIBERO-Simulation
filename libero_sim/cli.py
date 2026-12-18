@@ -24,18 +24,19 @@ def cmd_tasks(args):
 
 
 def cmd_rollout(args):
-    from libero_sim.policies import load_policy
+    from libero_sim.policies import load_policy, parse_policy_args
     from libero_sim.runner import evaluate_task
     from libero_sim.tasks import get_task
 
     task = get_task(args.suite, args.task_id)
-    policy = load_policy(args.policy)
+    policy = load_policy(args.policy, **parse_policy_args(args.policy_arg))
+    resolution = args.resolution or getattr(policy, "resolution", None) or 256
     print(f"{task.suite} #{task.task_id}: {task.language}")
     rate, _ = evaluate_task(
         task,
         policy,
         episodes=args.episodes,
-        resolution=args.resolution,
+        resolution=resolution,
         video_dir=args.video_dir,
         horizon=args.horizon,
         seed=args.seed,
@@ -44,11 +45,12 @@ def cmd_rollout(args):
 
 
 def cmd_eval(args):
-    from libero_sim.policies import load_policy
+    from libero_sim.policies import load_policy, parse_policy_args
     from libero_sim.runner import evaluate_task
     from libero_sim.tasks import list_tasks
 
-    policy = load_policy(args.policy)
+    policy = load_policy(args.policy, **parse_policy_args(args.policy_arg))
+    resolution = args.resolution or getattr(policy, "resolution", None) or 128
     report = {}
     for suite in args.suite:
         tasks = list_tasks(suite)
@@ -61,7 +63,7 @@ def cmd_eval(args):
                 task,
                 policy,
                 episodes=args.episodes,
-                resolution=args.resolution,
+                resolution=resolution,
                 video_dir=args.video_dir,
                 seed=args.seed,
             )
@@ -112,11 +114,11 @@ def cmd_replay(args):
 
 
 def cmd_view(args):
-    from libero_sim.policies import load_policy
+    from libero_sim.policies import load_policy, parse_policy_args
     from libero_sim.tasks import get_task
     from libero_sim.viewer import view
 
-    view(get_task(args.suite, args.task_id), load_policy(args.policy), args.episodes)
+    view(get_task(args.suite, args.task_id), load_policy(args.policy, **parse_policy_args(args.policy_arg)), args.episodes)
 
 
 def build_parser():
@@ -137,7 +139,8 @@ def build_parser():
     p.add_argument("--policy", default="random")
     p.add_argument("--episodes", type=int, default=1)
     p.add_argument("--horizon", type=int, default=None)
-    p.add_argument("--resolution", type=int, default=256)
+    p.add_argument("--policy-arg", action="append", metavar="KEY=VALUE")
+    p.add_argument("--resolution", type=int, default=None)
     p.add_argument("--video-dir", default="videos")
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(func=cmd_rollout)
@@ -147,7 +150,8 @@ def build_parser():
     p.add_argument("--task-ids", type=int, nargs="*")
     p.add_argument("--policy", default="random")
     p.add_argument("--episodes", type=int, default=20)
-    p.add_argument("--resolution", type=int, default=128)
+    p.add_argument("--policy-arg", action="append", metavar="KEY=VALUE")
+    p.add_argument("--resolution", type=int, default=None)
     p.add_argument("--video-dir", default=None)
     p.add_argument("--output", default="results/eval.json")
     p.add_argument("--seed", type=int, default=7)
@@ -180,6 +184,7 @@ def build_parser():
     p.add_argument("--suite", default="libero_spatial", choices=SUITES)
     p.add_argument("--task-id", type=int, default=0)
     p.add_argument("--policy", default="random")
+    p.add_argument("--policy-arg", action="append", metavar="KEY=VALUE")
     p.add_argument("--episodes", type=int, default=1)
     p.set_defaults(func=cmd_view)
 

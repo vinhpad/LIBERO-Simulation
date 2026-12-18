@@ -1,0 +1,7 @@
+requests
+json-numpy
+pillow
+pyzmq
+msgpack
+msgpack-numpy
+openpi-client @ git+https://github.com/Physical-Intelligence/openpi.git#subdirectory=packages/openpi-client
