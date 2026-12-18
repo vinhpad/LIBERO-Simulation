@@ -1,0 +1,14 @@
+robosuite==1.4.1
+mujoco==3.2.3
+bddl==1.0.1
+gym==0.25.2
+numpy>=1.23,<2
+easydict
+future
+matplotlib
+pyyaml
+h5py
+imageio
+imageio-ffmpeg
+torch
+huggingface_hub
