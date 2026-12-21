@@ -1,0 +1,32 @@
+scene: cream_cheese_kitchen_scene
+workspace: kitchen_table
+language: put the cream cheese on the plate
+fixtures:
+  kitchen_table: 1
+  wooden_cabinet: 1
+objects:
+  cream_cheese: 1
+  plate: 1
+  akita_black_bowl: 1
+regions:
+  wooden_cabinet_init_region:
+    center: [0.0, -0.30]
+    half_len: 0.01
+    yaw: [180, 180]
+  cream_cheese_init_region:
+    center: [0.05, -0.05]
+    half_len: 0.03
+  plate_init_region:
+    center: [0.0, 0.18]
+    half_len: 0.02
+  akita_black_bowl_init_region:
+    center: [-0.15, 0.05]
+    half_len: 0.02
+init:
+  - [On, wooden_cabinet_1, kitchen_table_wooden_cabinet_init_region]
+  - [On, cream_cheese_1, kitchen_table_cream_cheese_init_region]
+  - [On, plate_1, kitchen_table_plate_init_region]
+  - [On, akita_black_bowl_1, kitchen_table_akita_black_bowl_init_region]
+objects_of_interest: [cream_cheese_1, plate_1]
+goal:
+  - [On, cream_cheese_1, plate_1]

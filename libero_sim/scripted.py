@@ -31,6 +31,7 @@ class PickPlacePolicy(Policy):
         noise=0.0,
         seed=0,
         grasp_offsets=None,
+        idle_steps=10,
     ):
         self.source = source
         self.target = target
@@ -43,6 +44,7 @@ class PickPlacePolicy(Policy):
         self.noise = noise
         self.rng = np.random.default_rng(seed)
         self.grasp_offsets = GRASP_OFFSETS if grasp_offsets is None else grasp_offsets
+        self.idle_steps = idle_steps
 
     def reset(self, task):
         if self.source is None or self.target is None:
@@ -55,6 +57,7 @@ class PickPlacePolicy(Policy):
             raise ValueError("Không tìm thấy mục tiêu (On A B) trong BDDL, hãy truyền source và target")
         self.phase = 0
         self.counter = 0
+        self.t = 0
         self.grasp_point = None
         self.jitter = self.rng.normal(0.0, self.noise, size=3) if self.noise else np.zeros(3)
 
@@ -83,6 +86,9 @@ class PickPlacePolicy(Policy):
         return self.phase >= 8
 
     def act(self, obs, task):
+        self.t += 1
+        if self.t <= self.idle_steps:
+            return np.array([0, 0, 0, 0, 0, 0, -1], dtype=np.float32)
         eef = obs["robot0_eef_pos"]
         waypoints = self._waypoints(obs)
         if self.done():

@@ -34,8 +34,14 @@ def run_episode(env, task, policy, init_state=None, horizon=600, record=False):
     return EpisodeResult(success=success, steps=t, seconds=time.time() - start, frames=frames)
 
 
+def _video_tag(task):
+    return task.name if task.suite == "custom" else f"{task.suite}_task{task.task_id:02d}"
+
+
 def evaluate_task(task, policy, episodes=20, resolution=256, video_dir=None, horizon=None, seed=0, log=print):
-    init_states = load_init_states(task)
+    init_states = load_init_states(task) if task.init_states_file else [None]
+    if not task.init_states_file:
+        log("  Không có file init state, vật được đặt ngẫu nhiên theo BDDL")
     horizon = horizon or max_steps(task.suite)
     env = make_env(task, resolution=resolution, seed=seed)
     results = []
@@ -46,7 +52,7 @@ def evaluate_task(task, policy, episodes=20, resolution=256, video_dir=None, hor
             results.append(result)
             if video_dir is not None:
                 tag = "success" if result.success else "fail"
-                writer = VideoWriter(f"{video_dir}/{task.suite}_task{task.task_id:02d}_ep{ep:02d}_{tag}.mp4")
+                writer = VideoWriter(f"{video_dir}/{_video_tag(task)}_ep{ep:02d}_{tag}.mp4")
                 for frame in result.frames:
                     writer.add(frame)
                 writer.save()

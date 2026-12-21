@@ -96,6 +96,8 @@ env.close()
 
 ## Tự tạo dữ liệu giống LIBERO
 
+Hướng dẫn đầy đủ về cách tạo task mới (cú pháp BDDL, danh sách đồ vật và vùng, predicate, init states, đăng ký suite, mở rộng LIBERO): [docs/new_task.md](docs/new_task.md).
+
 Quy trình gồm 4 bước, giống cách nhóm LIBERO làm: định nghĩa task, dựng môi trường, điều khiển cánh tay để thu demo, rồi chuyển sang HDF5.
 
 ### 1. Định nghĩa task (BDDL)
@@ -150,6 +152,15 @@ Cách C, dùng policy có sẵn: viết policy như mục "Gắn policy của b�
 
 File thô (`*_raw.hdf5`) giống file `demo.hdf5` của `collect_demonstration.py` trong LIBERO: mỗi demo có `states` (trạng thái MuJoCo trước mỗi action) và `actions`.
 
+### Init states cho eval
+
+```bash
+python -m libero_sim make-init --bddl tasks/bddl/DEMO_KITCHEN_SCENE_put_the_black_bowl_on_the_plate.bddl --num 50
+python -m libero_sim eval --bddl tasks/bddl/DEMO_KITCHEN_SCENE_put_the_black_bowl_on_the_plate.bddl --policy libero_sim.scripted:PickPlacePolicy --episodes 20
+```
+
+`make-init` sinh file `tasks/init/<tên>.pruned_init` giống file init của LIBERO (50 trạng thái MuJoCo cố định, bỏ các trạng thái vật chưa đứng yên hoặc mục tiêu đã đạt sẵn). `rollout` và `eval` nhận `--bddl` và tự nạp file này; không có file thì vật được đặt ngẫu nhiên.
+
 ### 4. Chuyển sang dataset LIBERO
 
 ```bash
@@ -175,6 +186,7 @@ libero_sim/
   replay.py     replay demo
   viewer.py     xem trực tiếp bằng cửa sổ OpenCV
   taskgen.py    sinh file BDDL từ spec YAML
+  initgen.py    sinh file init state cho task tự tạo
   custom.py     tạo task từ file BDDL bất kỳ
   teleop.py     điều khiển cánh tay bằng bàn phím
   scripted.py   policy pick-and-place tự động
@@ -182,6 +194,8 @@ libero_sim/
   cli.py        dòng lệnh python -m libero_sim
 tasks/specs/    spec YAML của task tự tạo
 tasks/bddl/     file BDDL sinh ra
+tasks/init/     file .pruned_init cho eval
+docs/new_task.md  hướng dẫn tạo task mới
 examples/my_policy.py
 scripts/install.sh
 ```
