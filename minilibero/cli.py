@@ -34,14 +34,29 @@ def cmd_show(args):
 
 
 def cmd_view(args):
-    import mujoco
-    import mujoco.viewer
+    import cv2
+    import numpy as np
 
     from minilibero.env import MiniLiberoEnv
 
-    env = MiniLiberoEnv(args.task, render=False)
-    env.reset(seed=args.seed)
-    mujoco.viewer.launch(env.model, env.data)
+    env = MiniLiberoEnv(args.task, image_size=args.size, cameras=("agentview", "eye_in_hand", "sideview"))
+    obs = env.reset(seed=args.seed)
+    seed = args.seed
+    idle = np.array([0, 0, 0, 0, 0, 0, -1.0])
+    print("N: canh moi   ESC: thoat")
+    while True:
+        image = np.concatenate([obs[f"{c}_rgb"] for c in env.cameras], axis=1)
+        cv2.imshow("MiniLibero", cv2.cvtColor(image, cv2.COLOR_RGB2BGR))
+        key = cv2.waitKey(50)
+        if key == 27:
+            break
+        if key in (ord("n"), ord("N")):
+            seed += 1
+            obs = env.reset(seed=seed)
+        else:
+            obs, _, _, _ = env.step(idle)
+    cv2.destroyAllWindows()
+    env.close()
 
 
 def cmd_collect(args):
@@ -86,6 +101,7 @@ def main(argv=None):
     p = sub.add_parser("view")
     p.add_argument("--task", required=True)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--size", type=int, default=320)
     p.set_defaults(func=cmd_view)
 
     p = sub.add_parser("collect")

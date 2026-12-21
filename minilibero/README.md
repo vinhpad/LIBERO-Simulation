@@ -30,7 +30,7 @@ python -m minilibero show --task red_cube_on_plate --xml scene.xml
 python -m minilibero view --task red_cube_on_plate
 ```
 
-`show` lưu ảnh 3 camera và (tùy chọn) file MJCF để xem. `view` mở cửa sổ MuJoCo tương tác.
+`show` lưu ảnh 3 camera và (tùy chọn) file MJCF để xem. `view` mở cửa sổ OpenCV hiện 3 camera (phím N đổi cảnh mới, Esc thoát), chạy bằng `python` bình thường trên Mac. Muốn xoay, kéo thả vật bằng chuột thì lưu MJCF bằng `--xml scene.xml` rồi mở bằng `python -m mujoco.viewer --mjcf scene.xml`.
 
 Thêm task mới: thêm một `Task(...)` vào `TASKS` trong `tasks.py`. Thêm loại vật mới: thêm nhánh trong `object_xml` của `scene.py` và cách tính `half_height` trong `ObjectSpec`.
 
