@@ -69,6 +69,88 @@ Lưu ý quan trọng:
 - Bộ điều khiển là OSC_POSE ở 20 Hz, giống lúc thu demo.
 - Sau khi đặt init state, code chạy 10 bước action đứng yên để vật thể ổn định, giống cách các bài báo đánh giá LIBERO.
 
+## Điều khiển bằng OpenVLA, Pi, GR00T
+
+Ba model chạy theo kiểu server và client. Server chạy model (thường trên máy có GPU NVIDIA), còn simulator LIBERO chạy ở máy bạn và gửi ảnh, trạng thái robot, câu lệnh qua mạng để nhận action. Cách này tránh xung đột thư viện giữa ba model và cho phép chạy simulator trên Mac.
+
+Cài phần client (trong `.venv` của repo):
+
+```bash
+pip install -r requirements-models.txt
+```
+
+| Model | Checkpoint đã fine-tune cho LIBERO | Server | Phần cứng |
+|-------|-------------------------------------|--------|-----------|
+| OpenVLA 7B | `openvla/openvla-7b-finetuned-libero-{spatial,object,goal,10}` (mỗi suite một checkpoint) | `servers/openvla_server.py` trong repo này | GPU NVIDIA ≥ 16 GB VRAM. Mac Apple Silicon RAM ≥ 32 GB chạy được qua MPS nhưng rất chậm |
+| π0 / π0.5 | `gs://openpi-assets/checkpoints/pi05_libero` (một checkpoint cho cả 4 suite), hoặc `pi0_libero` | `scripts/serve_policy.py` của openpi | Bắt buộc GPU NVIDIA (JAX + CUDA), khoảng ≥ 16 GB VRAM |
+| GR00T N1.7 | `nvidia/GR00T-N1.7-LIBERO` (thư mục con theo suite) | `gr00t/eval/run_gr00t_server.py` của Isaac-GR00T | Bắt buộc GPU NVIDIA |
+
+Nếu server ở máy khác, mở đường hầm SSH từ máy chạy simulator, ví dụ `ssh -N -L 8000:localhost:8000 user@may-gpu`, rồi giữ `host=localhost`. Hoặc truyền thẳng `--policy-arg host=IP`.
+
+### OpenVLA
+
+Trên máy GPU:
+
+```bash
+python -m venv .venv-openvla && source .venv-openvla/bin/activate
+pip install -r servers/requirements-openvla.txt
+python servers/openvla_server.py --checkpoint openvla/openvla-7b-finetuned-libero-spatial --port 8000
+```
+
+Trên máy chạy simulator:
+
+```bash
+python -m libero_sim rollout --suite libero_spatial --task-id 0 --policy openvla --policy-arg port=8000
+python -m libero_sim eval --suite libero_spatial --policy openvla --episodes 20 --output results/openvla_spatial.json
+```
+
+Checkpoint phải khớp suite đang chạy. Client lật ảnh 180°, nén JPEG, resize 224, center crop 0.9 như code eval gốc của OpenVLA, và đổi gripper từ [0, 1] sang -1/+1 của LIBERO.
+
+### Pi (openpi)
+
+Trên máy GPU:
+
+```bash
+git clone --recurse-submodules https://github.com/Physical-Intelligence/openpi.git && cd openpi
+GIT_LFS_SKIP_SMUDGE=1 uv sync
+uv run scripts/serve_policy.py --env LIBERO
+```
+
+Lệnh trên dùng π0.5. Muốn dùng π0: `uv run scripts/serve_policy.py policy:checkpoint --policy.config pi0_libero --policy.dir gs://openpi-assets/checkpoints/pi0_libero`.
+
+Trên máy chạy simulator:
+
+```bash
+python -m libero_sim rollout --suite libero_10 --task-id 0 --policy pi --policy-arg port=8000
+```
+
+Model trả về một chuỗi action, client chạy 5 action rồi mới hỏi lại (đổi bằng `--policy-arg replan=10`).
+
+### GR00T
+
+Trên máy GPU:
+
+```bash
+git clone https://github.com/NVIDIA/Isaac-GR00T.git && cd Isaac-GR00T
+uv sync --python 3.12
+uv run hf download nvidia/GR00T-N1.7-LIBERO --include "libero_spatial/*" --local-dir checkpoints/GR00T-N1.7-LIBERO
+uv run python gr00t/eval/run_gr00t_server.py --model-path checkpoints/GR00T-N1.7-LIBERO/libero_spatial --embodiment-tag LIBERO_PANDA --use-sim-policy-wrapper
+```
+
+Trên máy chạy simulator:
+
+```bash
+python -m libero_sim rollout --suite libero_spatial --task-id 0 --policy groot --policy-arg port=5555
+```
+
+Model dự đoán 16 action, client chạy 8 action mỗi lần như cấu hình eval của NVIDIA.
+
+### Ghi chú chung
+
+- Cả ba model được train trên ảnh 256×256, nên khi dùng chúng lệnh `rollout` và `eval` tự đặt độ phân giải 256 nếu không truyền `--resolution`.
+- Muốn tự viết model khác theo kiểu chunk action, kế thừa `libero_sim.models.common.ChunkPolicy` và viết hàm `predict(obs, task)`.
+- Code client: `libero_sim/models/openvla.py`, `pi.py`, `groot.py`.
+
 ## Dùng trong Python
 
 ```python
@@ -161,6 +243,7 @@ libero_sim/
   tasks.py      suite, task, init state, giới hạn bước
   env.py        tạo env, reset, xử lý ảnh
   policies.py   policy zero, random, nạp policy tùy biến
+  models/       client cho OpenVLA, Pi, GR00T
   runner.py     chạy episode và đánh giá
   dataset.py    tải và đọc file demo HDF5
   replay.py     replay demo
@@ -174,6 +257,7 @@ libero_sim/
 tasks/specs/    spec YAML của task tự tạo
 tasks/bddl/     file BDDL sinh ra
 examples/my_policy.py
+servers/openvla_server.py
 scripts/install.sh
 ```
 
