@@ -8,6 +8,15 @@ Bộ công cụ gọn để chạy mô phỏng [LIBERO](https://github.com/Lifel
 - macOS (Apple Silicon hoặc Intel) hoặc Linux. Không cần GPU NVIDIA.
 - Linux không có màn hình: cần `libegl1` (hoặc `libosmesa6` rồi đặt `MUJOCO_GL=osmesa`)
 
+## Mô phỏng tự xây (không cần LIBERO)
+
+Thư mục `minilibero/` là một bộ mô phỏng kiểu LIBERO viết từ đầu, chỉ dùng MuJoCo: cánh tay 7 khớp, bàn, đồ vật, bộ điều khiển IK, policy tự động, teleop và ghi dataset HDF5 cùng cấu trúc LIBERO. Xem [minilibero/README.md](minilibero/README.md).
+
+```bash
+pip install -r requirements-minilibero.txt
+python -m minilibero collect --task red_cube_on_plate --out data/red_cube_on_plate_demo.hdf5 --num-demos 50
+```
+
 ## Cài đặt
 
 ```bash

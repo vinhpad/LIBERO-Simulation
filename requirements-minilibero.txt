@@ -1,0 +1,6 @@
+mujoco>=3.1
+numpy
+h5py
+imageio
+imageio-ffmpeg
+opencv-python
