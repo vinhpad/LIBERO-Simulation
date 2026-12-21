@@ -1,0 +1,21 @@
+scene: demo_kitchen_scene
+workspace: kitchen_table
+language: put the black bowl on the plate
+fixtures:
+  kitchen_table: 1
+objects:
+  akita_black_bowl: 1
+  plate: 1
+regions:
+  akita_black_bowl_init_region:
+    center: [-0.05, -0.10]
+    half_len: 0.04
+  plate_init_region:
+    center: [0.0, 0.15]
+    half_len: 0.03
+init:
+  - [On, akita_black_bowl_1, kitchen_table_akita_black_bowl_init_region]
+  - [On, plate_1, kitchen_table_plate_init_region]
+objects_of_interest: [akita_black_bowl_1, plate_1]
+goal:
+  - [On, akita_black_bowl_1, plate_1]
