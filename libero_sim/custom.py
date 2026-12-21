@@ -33,7 +33,14 @@ def _default_init(path, init_states_path):
         candidate = init_states_path(path, folder)
         if candidate.exists():
             return candidate.resolve()
-    return ""
+    try:
+        from libero_sim.paths import read_libero_config
+
+        root = Path(read_libero_config()["init_states"])
+    except Exception:
+        return ""
+    found = sorted(root.glob(f"*/{path.stem}.pruned_init"))
+    return found[0].resolve() if found else ""
 
 
 def goal_predicates(task):

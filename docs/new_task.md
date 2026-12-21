@@ -372,7 +372,7 @@ Repo này có lệnh tương đương:
 python -m libero_sim make-init --bddl tasks/bddl/<TASK>.bddl --num 50
 ```
 
-Mỗi lần thử: reset để sampler đặt vật, lưu trạng thái, chạy 20 bước đứng yên rồi bỏ trạng thái nếu mục tiêu đã đạt sẵn, có vật rơi khỏi bàn, hoặc vật còn trượt nhanh hơn 2 cm/s. File ghi ra `tasks/init/<tên BDDL>.pruned_init`. `rollout`, `eval`, `--bddl` tự tìm file ở đó (hoặc truyền `--init-states`). Mất khoảng 3.5 giây mỗi trạng thái trên CPU 4 nhân.
+Mỗi lần thử: reset để sampler đặt vật, lưu trạng thái, chạy 20 bước đứng yên rồi bỏ trạng thái nếu mục tiêu đã đạt sẵn, có vật rơi khỏi bàn, hoặc vật còn trượt nhanh hơn 2 cm/s. File ghi ra `tasks/init/<tên BDDL>.pruned_init`. `rollout`, `eval`, `--bddl` tự tìm file ở đó, rồi tìm file cùng tên trong `init_files` của LIBERO (nên file BDDL lấy từ suite gốc sẽ dùng init states gốc), hoặc truyền `--init-states`. Mất khoảng 3.5 giây mỗi trạng thái trên CPU 4 nhân.
 
 Đổi bất cứ gì trong `:objects`/`:fixtures` thì D đổi theo, phải sinh lại init states (và thu lại demo).
 
@@ -387,6 +387,8 @@ Demo thô gồm `states` (trạng thái MuJoCo trước mỗi action) và `actio
 | SpaceMouse (cách gốc) | `python scripts/collect_demonstration.py --bddl-file ... --device spacemouse --num-demonstration 50` trong repo LIBERO | Cần chuột 3D 3Dconnexion. `--device keyboard` cũng có nhưng phải chạy cửa sổ robosuite. |
 
 Task nhiều bước (mở ngăn kéo rồi bỏ bát vào, bật bếp rồi đặt nồi) cần teleop, hoặc viết policy riêng như `PickPlacePolicy` và truyền vào `collect_scripted` trong `libero_sim/collect.py`.
+
+Demo nên đứng yên vài bước đầu. `build` (giống `create_dataset.py`) bỏ 5 bước đầu, nên `states[0]` trong dataset là trạng thái ở bước thứ 5. Nếu lúc đó tay đang chạy nhanh, replay từ `states[0]` sẽ lệch vì trạng thái nội của gripper và controller không nằm trong `states`. `PickPlacePolicy` vì vậy đứng yên 10 bước đầu (`idle_steps`).
 
 LIBERO dùng 50 demo cho mỗi task. Demo libero_spatial dài khoảng 86 đến 171 bước, task dài của libero_10 dài hơn nhiều.
 
