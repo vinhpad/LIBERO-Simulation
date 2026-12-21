@@ -102,13 +102,22 @@ def cmd_inspect(args):
             print(f"  {key:16s} {value.shape} {value.dtype}")
 
 
-def cmd_replay(args):
-    from libero_sim.replay import replay_demo
+def resolve_task(args):
+    if getattr(args, "bddl", None):
+        from libero_sim.custom import task_from_bddl
+
+        return task_from_bddl(args.bddl)
     from libero_sim.tasks import get_task
 
-    task = get_task(args.suite, args.task_id)
+    return get_task(args.suite, args.task_id)
+
+
+def cmd_replay(args):
+    from libero_sim.replay import replay_demo
+
+    task = resolve_task(args)
     path = args.file or task.demo_file
-    video = args.video or f"videos/replay_{task.suite}_task{task.task_id:02d}_demo{args.demo}_{args.mode}.mp4"
+    video = args.video or f"videos/replay_{task.name}_demo{args.demo}_{args.mode}.mp4"
     result = replay_demo(task, path, args.demo, args.mode, args.resolution, video)
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
@@ -118,7 +127,95 @@ def cmd_view(args):
     from libero_sim.tasks import get_task
     from libero_sim.viewer import view
 
-    view(get_task(args.suite, args.task_id), load_policy(args.policy, **parse_policy_args(args.policy_arg)), args.episodes)
+    view(
+        get_task(args.suite, args.task_id),
+        load_policy(args.policy, **parse_policy_args(args.policy_arg)),
+        args.episodes,
+        resolution=args.resolution,
+        scale=args.scale,
+        realtime=not args.fast,
+        horizon=args.horizon,
+        seed=args.seed,
+    )
+
+
+def cmd_make_task(args):
+    from libero_sim.taskgen import generate_bddl, load_spec
+
+    path = generate_bddl(load_spec(args.spec), args.out_dir)
+    print(path)
+    print(path.read_text())
+
+
+def cmd_show(args):
+    import imageio.v2 as imageio
+
+    from libero_sim.custom import goal_predicates
+    from libero_sim.env import make_env, reset_env, tiled_frame
+
+    task = resolve_task(args)
+    env = make_env(task, resolution=args.resolution, seed=args.seed)
+    try:
+        obs = reset_env(env)
+        print(f"Task: {task.language}")
+        print(f"Mục tiêu: {goal_predicates(task) if task.suite == 'custom' else '(xem BDDL)'}")
+        print(f"Đầu tay (eef): {obs['robot0_eef_pos'].round(3)}")
+        for name in env.env.objects_dict:
+            if f"{name}_pos" in obs:
+                print(f"  {name:28s} {obs[f'{name}_pos'].round(3)}")
+        Path(args.image).parent.mkdir(parents=True, exist_ok=True)
+        imageio.imwrite(args.image, tiled_frame(obs))
+        print(f"Ảnh scene (agentview | wrist): {args.image}")
+    finally:
+        env.close()
+    if args.viewer:
+        from libero_sim.policies import ZeroPolicy
+        from libero_sim.viewer import view
+
+        view(task, ZeroPolicy(), episodes=1, resolution=args.resolution, seed=args.seed)
+
+
+def cmd_teleop(args):
+    from libero_sim.teleop import teleop
+
+    teleop(
+        resolve_task(args),
+        args.out,
+        num_demos=args.num_demos,
+        resolution=args.resolution,
+        scale=args.scale,
+        pos_speed=args.pos_speed,
+        rot_speed=args.rot_speed,
+        seed=args.seed,
+    )
+
+
+def cmd_collect(args):
+    from libero_sim.collect import collect_scripted
+    from libero_sim.scripted import PickPlacePolicy
+
+    policy = PickPlacePolicy(source=args.source, target=args.target, noise=args.noise, seed=args.seed)
+    collect_scripted(
+        resolve_task(args),
+        policy,
+        args.out,
+        num_demos=args.num_demos,
+        horizon=args.horizon,
+        seed=args.seed,
+    )
+
+
+def cmd_build(args):
+    from libero_sim.collect import build_dataset
+
+    out = args.out or str(Path(args.raw).with_name(Path(args.raw).stem.replace("_raw", "") + "_demo.hdf5"))
+    build_dataset(args.raw, out, resolution=args.resolution, only_success=not args.keep_failed)
+
+
+def add_task_args(p):
+    p.add_argument("--bddl", default=None)
+    p.add_argument("--suite", default="libero_spatial", choices=SUITES)
+    p.add_argument("--task-id", type=int, default=0)
 
 
 def build_parser():
@@ -171,8 +268,7 @@ def build_parser():
     p.set_defaults(func=cmd_inspect)
 
     p = sub.add_parser("replay")
-    p.add_argument("--suite", default="libero_spatial", choices=SUITES)
-    p.add_argument("--task-id", type=int, default=0)
+    add_task_args(p)
     p.add_argument("--file", default=None)
     p.add_argument("--demo", type=int, default=0)
     p.add_argument("--mode", choices=["actions", "states"], default="actions")
@@ -186,7 +282,54 @@ def build_parser():
     p.add_argument("--policy", default="random")
     p.add_argument("--policy-arg", action="append", metavar="KEY=VALUE")
     p.add_argument("--episodes", type=int, default=1)
+    p.add_argument("--horizon", type=int, default=None)
+    p.add_argument("--resolution", type=int, default=256)
+    p.add_argument("--scale", type=float, default=2)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--fast", action="store_true")
     p.set_defaults(func=cmd_view)
+
+    p = sub.add_parser("make-task")
+    p.add_argument("--spec", required=True)
+    p.add_argument("--out-dir", default="tasks/bddl")
+    p.set_defaults(func=cmd_make_task)
+
+    p = sub.add_parser("show")
+    add_task_args(p)
+    p.add_argument("--resolution", type=int, default=256)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--image", default="videos/scene.png")
+    p.add_argument("--viewer", action="store_true")
+    p.set_defaults(func=cmd_show)
+
+    p = sub.add_parser("teleop")
+    add_task_args(p)
+    p.add_argument("--out", required=True)
+    p.add_argument("--num-demos", type=int, default=50)
+    p.add_argument("--resolution", type=int, default=256)
+    p.add_argument("--scale", type=int, default=2)
+    p.add_argument("--pos-speed", type=float, default=0.6)
+    p.add_argument("--rot-speed", type=float, default=0.4)
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=cmd_teleop)
+
+    p = sub.add_parser("collect")
+    add_task_args(p)
+    p.add_argument("--out", required=True)
+    p.add_argument("--num-demos", type=int, default=50)
+    p.add_argument("--source", default=None)
+    p.add_argument("--target", default=None)
+    p.add_argument("--noise", type=float, default=0.004)
+    p.add_argument("--horizon", type=int, default=400)
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=cmd_collect)
+
+    p = sub.add_parser("build")
+    p.add_argument("--raw", required=True)
+    p.add_argument("--out", default=None)
+    p.add_argument("--resolution", type=int, default=128)
+    p.add_argument("--keep-failed", action="store_true")
+    p.set_defaults(func=cmd_build)
 
     return parser
 

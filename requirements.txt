@@ -12,3 +12,4 @@ imageio
 imageio-ffmpeg
 torch
 huggingface_hub
+opencv-python

@@ -31,11 +31,13 @@ Chạy thử một task với policy ngẫu nhiên, lưu video vào `videos/`:
 python -m libero_sim rollout --suite libero_spatial --task-id 0 --policy random --episodes 2
 ```
 
-Xem trực tiếp bằng cửa sổ MuJoCo (trên macOS phải chạy bằng `mjpython`):
+Xem trực tiếp trong cửa sổ OpenCV (ảnh agentview | wrist), chạy bằng `python` thường, không dùng `mjpython`:
 
 ```bash
-mjpython -m libero_sim view --suite libero_goal --task-id 3
+python -m libero_sim view --suite libero_goal --task-id 3 --episodes 3
 ```
+
+Trong cửa sổ: SPACE dừng/chạy, N sang episode mới, ESC thoát. Thêm `--policy examples.my_policy:MyPolicy` để xem policy của bạn, `--fast` để chạy nhanh nhất có thể, `--scale 3` để phóng to cửa sổ.
 
 Tải demo (từ HuggingFace `yifengzhu-hf/LIBERO-datasets`), xem nội dung và replay:
 
@@ -165,6 +167,74 @@ print(task.language, image.shape, env.check_success())
 env.close()
 ```
 
+## Tự tạo dữ liệu giống LIBERO
+
+Quy trình gồm 4 bước, giống cách nhóm LIBERO làm: định nghĩa task, dựng môi trường, điều khiển cánh tay để thu demo, rồi chuyển sang HDF5.
+
+### 1. Định nghĩa task (BDDL)
+
+Viết một file spec YAML mô tả bàn, đồ vật, vùng đặt ban đầu, câu lệnh và điều kiện hoàn thành. Mẫu: `tasks/specs/bowl_on_plate.yaml`.
+
+```bash
+python -m libero_sim make-task --spec tasks/specs/bowl_on_plate.yaml
+```
+
+Lệnh này dùng `register_task_info` và `generate_bddl_from_task_info` của LIBERO để sinh file BDDL vào `tasks/bddl/`. Tọa độ `center` là (x, y) trên mặt bàn, đơn vị mét: x dương hướng về phía camera agentview, y dương sang trái ảnh. Tên đồ vật lấy trong `third_party/LIBERO/libero/libero/assets` (ví dụ `akita_black_bowl`, `plate`, `ketchup`, `basket`, `wooden_cabinet`).
+
+### 2. Dựng môi trường
+
+```bash
+python -m libero_sim show --bddl tasks/bddl/DEMO_KITCHEN_SCENE_put_the_black_bowl_on_the_plate.bddl
+```
+
+In vị trí đầu tay và các vật, lưu ảnh scene (agentview | wrist) vào `videos/scene.png`. Thêm `--viewer` để mở cửa sổ xem trực tiếp (chạy bằng `python`, không cần `mjpython`). Mỗi lần reset, vật được đặt ngẫu nhiên trong vùng khai báo, nên các demo sẽ khác nhau.
+
+### 3. Điều khiển cánh tay và thu demo
+
+Cánh tay Franka nhận action 7 số mỗi bước (20 Hz, bộ điều khiển OSC_POSE): `dx, dy, dz` (1.0 tương ứng 5 cm), `droll, dpitch, dyaw` (1.0 tương ứng 0.5 rad), gripper (-1 mở, +1 đóng).
+
+Cách A, teleop bằng bàn phím (chạy bằng `python`, không cần `mjpython`):
+
+```bash
+python -m libero_sim teleop --bddl tasks/bddl/DEMO_KITCHEN_SCENE_put_the_black_bowl_on_the_plate.bddl --out data/bowl_raw.hdf5 --num-demos 50
+```
+
+| Phím | Tác dụng |
+|---|---|
+| W / S | đưa tay ra xa / lại gần camera |
+| A / D | sang trái / phải ảnh |
+| R / F | lên / xuống |
+| Z X, T G, C V | xoay quanh 3 trục |
+| Space | đóng / mở gripper |
+| Q | bỏ demo đang làm |
+| Esc | thoát (các demo đã lưu vẫn còn) |
+
+Bấm giữ phím để di chuyển liên tục. Khi task hoàn thành, chương trình chạy thêm 10 bước rồi tự lưu demo và reset cảnh mới. Chạy lại cùng `--out` thì demo được nối thêm vào file cũ.
+
+Cách B, script tự động (pick-and-place theo vị trí vật đọc từ sim, chỉ giữ lần thành công):
+
+```bash
+python -m libero_sim collect --bddl tasks/bddl/DEMO_KITCHEN_SCENE_put_the_black_bowl_on_the_plate.bddl --out data/bowl_raw.hdf5 --num-demos 50
+```
+
+Script đọc mục tiêu `(On A B)` trong BDDL để biết gắp vật nào, đặt lên đâu (đổi bằng `--source`, `--target`). Điểm gắp được lệch theo loại vật trong `GRASP_OFFSETS` ở `libero_sim/scripted.py` (bát gắp vào vành). `--noise` thêm nhiễu vào điểm gắp để demo đa dạng hơn.
+
+Cách C, dùng policy có sẵn: viết policy như mục "Gắn policy của bạn" rồi truyền vào `collect_scripted` trong `libero_sim/collect.py`.
+
+File thô (`*_raw.hdf5`) giống file `demo.hdf5` của `collect_demonstration.py` trong LIBERO: mỗi demo có `states` (trạng thái MuJoCo trước mỗi action) và `actions`.
+
+### 4. Chuyển sang dataset LIBERO
+
+```bash
+python -m libero_sim build --raw data/bowl_raw.hdf5
+python -m libero_sim inspect --file data/bowl_demo.hdf5
+python -m libero_sim replay --bddl tasks/bddl/DEMO_KITCHEN_SCENE_put_the_black_bowl_on_the_plate.bddl --file data/bowl_demo.hdf5 --demo 0
+```
+
+`build` làm giống `scripts/create_dataset.py` của LIBERO: replay action, render camera agentview và eye_in_hand 128x128, bỏ 5 bước đầu, ghi `obs/{agentview_rgb, eye_in_hand_rgb, gripper_states, joint_states, ee_states, ee_pos, ee_ori}`, `actions`, `states`, `robot_states`, `rewards`, `dones` và các attribute `env_name`, `env_args`, `problem_info`, `bddl_file_name`, `bddl_file_content`, `num_demos`, `total`. Demo nào replay không thành công sẽ bị bỏ (giữ lại bằng `--keep-failed`). File ra dùng được ngay với code train của LIBERO hoặc robomimic.
+
+Tham khảo: trên CPU 4 nhân, `collect` mất khoảng 10 giây mỗi demo, `build` khoảng 5 giây mỗi demo.
+
 ## Cấu trúc
 
 ```
@@ -177,8 +247,15 @@ libero_sim/
   runner.py     chạy episode và đánh giá
   dataset.py    tải và đọc file demo HDF5
   replay.py     replay demo
-  viewer.py     xem trực tiếp bằng MuJoCo viewer
+  viewer.py     xem trực tiếp bằng cửa sổ OpenCV
+  taskgen.py    sinh file BDDL từ spec YAML
+  custom.py     tạo task từ file BDDL bất kỳ
+  teleop.py     điều khiển cánh tay bằng bàn phím
+  scripted.py   policy pick-and-place tự động
+  collect.py    ghi demo thô và chuyển sang dataset LIBERO
   cli.py        dòng lệnh python -m libero_sim
+tasks/specs/    spec YAML của task tự tạo
+tasks/bddl/     file BDDL sinh ra
 examples/my_policy.py
 servers/openvla_server.py
 scripts/install.sh
