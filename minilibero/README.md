@@ -1,5 +1,7 @@
 # MiniLibero: mô phỏng kiểu LIBERO tự xây từ đầu
 
+Sơ đồ kiến trúc và so sánh với LIBERO: [docs/minilibero](../docs/minilibero/README.md).
+
 Không dùng LIBERO, robosuite, BDDL hay model robot tải về. Chỉ dùng MuJoCo làm engine vật lý (giống LIBERO, vì robosuite cũng chạy trên MuJoCo), còn lại tự viết: cánh tay robot, bàn, đồ vật, camera, bộ điều khiển, định nghĩa task, điều kiện hoàn thành, policy tự động, teleop bàn phím, ghi dataset HDF5.
 
 ## Cài đặt
