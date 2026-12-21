@@ -31,11 +31,13 @@ Chạy thử một task với policy ngẫu nhiên, lưu video vào `videos/`:
 python -m libero_sim rollout --suite libero_spatial --task-id 0 --policy random --episodes 2
 ```
 
-Xem trực tiếp bằng cửa sổ MuJoCo (trên macOS phải chạy bằng `mjpython`):
+Xem trực tiếp trong cửa sổ OpenCV (ảnh agentview | wrist), chạy bằng `python` thường, không dùng `mjpython`:
 
 ```bash
-mjpython -m libero_sim view --suite libero_goal --task-id 3
+python -m libero_sim view --suite libero_goal --task-id 3 --episodes 3
 ```
+
+Trong cửa sổ: SPACE dừng/chạy, N sang episode mới, ESC thoát. Thêm `--policy examples.my_policy:MyPolicy` để xem policy của bạn, `--fast` để chạy nhanh nhất có thể, `--scale 3` để phóng to cửa sổ.
 
 Tải demo (từ HuggingFace `yifengzhu-hf/LIBERO-datasets`), xem nội dung và replay:
 
@@ -103,7 +105,7 @@ Lệnh này dùng `register_task_info` và `generate_bddl_from_task_info` của 
 python -m libero_sim show --bddl tasks/bddl/DEMO_KITCHEN_SCENE_put_the_black_bowl_on_the_plate.bddl
 ```
 
-In vị trí đầu tay và các vật, lưu ảnh scene (agentview | wrist) vào `videos/scene.png`. Thêm `--viewer` để mở cửa sổ MuJoCo (trên macOS chạy bằng `mjpython -m libero_sim show ... --viewer`). Mỗi lần reset, vật được đặt ngẫu nhiên trong vùng khai báo, nên các demo sẽ khác nhau.
+In vị trí đầu tay và các vật, lưu ảnh scene (agentview | wrist) vào `videos/scene.png`. Thêm `--viewer` để mở cửa sổ xem trực tiếp (chạy bằng `python`, không cần `mjpython`). Mỗi lần reset, vật được đặt ngẫu nhiên trong vùng khai báo, nên các demo sẽ khác nhau.
 
 ### 3. Điều khiển cánh tay và thu demo
 
@@ -162,7 +164,7 @@ libero_sim/
   runner.py     chạy episode và đánh giá
   dataset.py    tải và đọc file demo HDF5
   replay.py     replay demo
-  viewer.py     xem trực tiếp bằng MuJoCo viewer
+  viewer.py     xem trực tiếp bằng cửa sổ OpenCV
   taskgen.py    sinh file BDDL từ spec YAML
   custom.py     tạo task từ file BDDL bất kỳ
   teleop.py     điều khiển cánh tay bằng bàn phím

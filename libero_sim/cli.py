@@ -125,7 +125,16 @@ def cmd_view(args):
     from libero_sim.tasks import get_task
     from libero_sim.viewer import view
 
-    view(get_task(args.suite, args.task_id), load_policy(args.policy), args.episodes)
+    view(
+        get_task(args.suite, args.task_id),
+        load_policy(args.policy),
+        args.episodes,
+        resolution=args.resolution,
+        scale=args.scale,
+        realtime=not args.fast,
+        horizon=args.horizon,
+        seed=args.seed,
+    )
 
 
 def cmd_make_task(args):
@@ -161,7 +170,7 @@ def cmd_show(args):
         from libero_sim.policies import ZeroPolicy
         from libero_sim.viewer import view
 
-        view(task, ZeroPolicy(), episodes=1)
+        view(task, ZeroPolicy(), episodes=1, resolution=args.resolution, seed=args.seed)
 
 
 def cmd_teleop(args):
@@ -268,6 +277,11 @@ def build_parser():
     p.add_argument("--task-id", type=int, default=0)
     p.add_argument("--policy", default="random")
     p.add_argument("--episodes", type=int, default=1)
+    p.add_argument("--horizon", type=int, default=None)
+    p.add_argument("--resolution", type=int, default=256)
+    p.add_argument("--scale", type=float, default=2)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--fast", action="store_true")
     p.set_defaults(func=cmd_view)
 
     p = sub.add_parser("make-task")
