@@ -26,9 +26,8 @@ def cmd_tasks(args):
 def cmd_rollout(args):
     from libero_sim.policies import load_policy
     from libero_sim.runner import evaluate_task
-    from libero_sim.tasks import get_task
 
-    task = get_task(args.suite, args.task_id)
+    task = resolve_task(args)
     policy = load_policy(args.policy)
     print(f"{task.suite} #{task.task_id}: {task.language}")
     rate, _ = evaluate_task(
@@ -50,9 +49,9 @@ def cmd_eval(args):
 
     policy = load_policy(args.policy)
     report = {}
-    for suite in args.suite:
-        tasks = list_tasks(suite)
-        if args.task_ids:
+    groups = [("custom", [resolve_task_file(b, args.init_states) for b in args.bddl])] if args.bddl else [(s, list_tasks(s)) for s in args.suite]
+    for suite, tasks in groups:
+        if args.task_ids and suite != "custom":
             tasks = [t for t in tasks if t.task_id in args.task_ids]
         rates = {}
         for task in tasks:
@@ -100,11 +99,15 @@ def cmd_inspect(args):
             print(f"  {key:16s} {value.shape} {value.dtype}")
 
 
+def resolve_task_file(bddl, init_states=None):
+    from libero_sim.custom import task_from_bddl
+
+    return task_from_bddl(bddl, init_states)
+
+
 def resolve_task(args):
     if getattr(args, "bddl", None):
-        from libero_sim.custom import task_from_bddl
-
-        return task_from_bddl(args.bddl)
+        return resolve_task_file(args.bddl, getattr(args, "init_states", None))
     from libero_sim.tasks import get_task
 
     return get_task(args.suite, args.task_id)
@@ -210,6 +213,16 @@ def cmd_build(args):
     build_dataset(args.raw, out, resolution=args.resolution, only_success=not args.keep_failed)
 
 
+def cmd_make_init(args):
+    from libero_sim.initgen import generate_init_states, init_states_path, save_init_states
+
+    task = resolve_task_file(args.bddl)
+    print(f"Sinh {args.num} init state cho: {task.language}")
+    states = generate_init_states(task, num=args.num, seed=args.seed, settle_steps=args.settle_steps)
+    path = save_init_states(states, args.out or init_states_path(task.bddl_file, args.out_dir))
+    print(f"Đã lưu {states.shape} vào {path}")
+
+
 def add_task_args(p):
     p.add_argument("--bddl", default=None)
     p.add_argument("--suite", default="libero_spatial", choices=SUITES)
@@ -229,8 +242,8 @@ def build_parser():
     p.set_defaults(func=cmd_tasks)
 
     p = sub.add_parser("rollout")
-    p.add_argument("--suite", default="libero_spatial", choices=SUITES)
-    p.add_argument("--task-id", type=int, default=0)
+    add_task_args(p)
+    p.add_argument("--init-states", default=None)
     p.add_argument("--policy", default="random")
     p.add_argument("--episodes", type=int, default=1)
     p.add_argument("--horizon", type=int, default=None)
@@ -241,6 +254,8 @@ def build_parser():
 
     p = sub.add_parser("eval")
     p.add_argument("--suite", nargs="+", default=["libero_spatial"], choices=SUITES)
+    p.add_argument("--bddl", nargs="+", default=None)
+    p.add_argument("--init-states", default=None)
     p.add_argument("--task-ids", type=int, nargs="*")
     p.add_argument("--policy", default="random")
     p.add_argument("--episodes", type=int, default=20)
@@ -288,6 +303,15 @@ def build_parser():
     p.add_argument("--spec", required=True)
     p.add_argument("--out-dir", default="tasks/bddl")
     p.set_defaults(func=cmd_make_task)
+
+    p = sub.add_parser("make-init")
+    p.add_argument("--bddl", required=True)
+    p.add_argument("--num", type=int, default=50)
+    p.add_argument("--out", default=None)
+    p.add_argument("--out-dir", default="tasks/init")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--settle-steps", type=int, default=20)
+    p.set_defaults(func=cmd_make_init)
 
     p = sub.add_parser("show")
     add_task_args(p)
